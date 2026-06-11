@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Work Scheduler">
+<title>Work Scheduler</title>
+<style>
+  :root {
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --blue-dark: #0C447C;
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark: #085041;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --red: #A32D2D;
+    --red-light: #FCEBEB;
+    --gray: #5F5E5A;
+    --gray-light: #F1EFE8;
+    --text: #1a1a1a;
+    --text-muted: #6b6b68;
+    --text-faint: #9b9b97;
+    --bg: #ffffff;
+    --bg-secondary: #f7f6f3;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.18);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f0ede8;
+      --text-muted: #a8a8a3;
+      --text-faint: #6b6b68;
+      --bg: #1a1a18;
+      --bg-secondary: #252522;
+      --border: rgba(255,255,255,0.1);
+      --border-strong: rgba(255,255,255,0.18);
+      --blue-light: #0c2a47;
+      --green-light: #062e1f;
+      --amber-light: #2e1e06;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .app { max-width: 480px; margin: 0 auto; padding: 0 0 80px; }
+
+  /* Header */
+  .header { padding: 16px 16px 8px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--bg); z-index: 10; border-bottom: 0.5px solid var(--border); }
+  .header-left h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-left p { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .sync-btn { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-muted); background: var(--bg-secondary); border: 0.5px solid var(--border); border-radius: 20px; padding: 6px 12px; cursor: pointer; }
+  .sync-btn:active { opacity: 0.7; }
+  .syncing .sync-icon { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* View toggle */
+  .view-toggle { display: flex; margin: 12px 16px 0; border: 0.5px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+  .view-btn { flex: 1; padding: 9px; font-size: 14px; font-weight: 500; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
+  .view-btn.active { background: var(--blue); color: #fff; }
+
+  /* Nav row */
+  .nav-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+  .nav-btn { width: 36px; height: 36px; border: 0.5px solid var(--border); border-radius: 50%; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); font-size: 18px; }
+  .nav-btn:active { background: var(--bg-secondary); }
+  .nav-label { font-size: 16px; font-weight: 600; color: var(--text); }
+
+  /* Week grid */
+  .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 0 12px 12px; }
+  .day-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .day-name { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+  .day-num { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 500; color: var(--text-muted); cursor: pointer; }
+  .day-num.today { background: var(--blue); color: #fff; }
+  .day-num.selected:not(.today) { background: var(--bg-secondary); color: var(--text); border: 0.5px solid var(--border-strong); }
+  .day-dots { display: flex; gap: 2px; min-height: 7px; flex-wrap: wrap; justify-content: center; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
+  .dot-allday { background: var(--green); }
+
+  /* Jobs */
+  .jobs-container { padding: 0 16px; }
+  .section-label { font-size: 11px; font-weight: 600; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.07em; margin: 16px 0 8px; }
+  .job-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.15s; }
+  .job-card:active { border-color: var(--border-strong); }
+  .job-card.allday { border-left: 3px solid var(--green); }
+  .job-card-inner { padding: 14px 16px; }
+  .job-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .job-name { font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.3; flex: 1; }
+  .time-chip { font-size: 12px; padding: 3px 9px; border-radius: 20px; white-space: nowrap; background: var(--bg-secondary); color: var(--text-muted); border: 0.5px solid var(--border); flex-shrink: 0; }
+  .allday-chip { font-size: 12px; padding: 3px 9px; border-radius: 20px; white-space: nowrap; background: var(--green-light); color: var(--green-dark); flex-shrink: 0; }
+  .job-sub { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+
+  /* Detail */
+  .job-detail { display: none; border-top: 0.5px solid var(--border); padding: 14px 16px; background: var(--bg-secondary); }
+  .job-detail.open { display: block; }
+  .detail-item { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+  .detail-icon { font-size: 16px; color: var(--text-muted); margin-top: 1px; flex-shrink: 0; width: 18px; }
+  .detail-text { color: var(--text); line-height: 1.4; }
+  .detail-muted { color: var(--text-muted); }
+  .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .action-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; font-size: 13px; font-weight: 500; border: 0.5px solid var(--border-strong); border-radius: 20px; background: var(--bg); color: var(--text); cursor: pointer; text-decoration: none; }
+  .action-btn:active { background: var(--bg-secondary); }
+  .action-btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+  /* Empty / loading */
+  .empty { text-align: center; padding: 48px 24px; color: var(--text-muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+  .empty h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+  .empty p { font-size: 14px; line-height: 1.5; }
+  .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px; color: var(--text-muted); gap: 12px; font-size: 14px; }
+  .spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 500; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <h1>HTG Work Scheduler</h1>
+      <p id="last-sync">Loading...</p>
+    </div>
+    <button class="sync-btn" onclick="loadJobs()" id="sync-btn">
+      <span class="sync-icon" id="sync-icon">↻</span> Sync
+    </button>
+  </div>
+
+  <div class="view-toggle">
+    <button class="view-btn active" id="btn-day" onclick="setView('day')">Day</button>
+    <button class="view-btn" id="btn-week" onclick="setView('week')">Week</button>
+  </div>
+
+  <div class="nav-row">
+    <button class="nav-btn" onclick="navBack()">‹</button>
+    <span class="nav-label" id="nav-label"></span>
+    <button class="nav-btn" onclick="navFwd()">›</button>
+  </div>
+
+  <div id="week-grid" class="week-grid" style="display:none"></div>
+  <div class="jobs-container" id="jobs-container">
+    <div class="loading"><div class="spinner"></div>Loading your jobs...</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const API_KEY = 'AIzaSyC9NLMlGqRRfdNpSR6ZVhDcmrObkHONEU8';
+const CAL_ID = '89bfacb014043d95d3f6cd727b3a5ae74af611fa6583e897e9a683de910fd9b7@group.calendar.google.com';
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let view = 'day';
+let cursor = new Date(); cursor.setHours(0,0,0,0);
+let selectedDate = new Date(cursor);
+let allJobs = [];
+
+function fmtDate(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function today(){ const t=new Date(); t.setHours(0,0,0,0); return t; }
+function fmtTime(iso){ return new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function getDur(s,e){ const h=(new Date(e)-new Date(s))/3600000; return h>0?`${h%1===0?h:h.toFixed(1)}h`:''; }
+function getJobDate(ev){ return ev.start.date ? ev.start.date : ev.start.dateTime.slice(0,10); }
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+
+async function loadJobs(){
+  const btn = document.getElementById('sync-btn');
+  btn.classList.add('syncing');
+  document.getElementById('last-sync').textContent = 'Syncing...';
+  try {
+    const now = new Date();
+    const tMin = new Date(now); tMin.setDate(tMin.getDate()-14);
+    const tMax = new Date(now); tMax.setDate(tMax.getDate()+120);
+    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CAL_ID)}/events?key=${API_KEY}&timeMin=${tMin.toISOString()}&timeMax=${tMax.toISOString()}&singleEvents=true&orderBy=startTime&maxResults=200`;
+    const resp = await fetch(url);
+    if(!resp.ok){ const err=await resp.json(); throw new Error(err.error?.message||'API error'); }
+    const data = await resp.json();
+    allJobs = data.items || [];
+    const now2 = new Date();
+    document.getElementById('last-sync').textContent = `Synced ${now2.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`;
+    showToast(`${allJobs.length} jobs loaded`);
+    render();
+  } catch(e) {
+    document.getElementById('last-sync').textContent = 'Sync failed — tap to retry';
+    document.getElementById('jobs-container').innerHTML = `<div class="empty"><div class="empty-icon">📡</div><h3>Couldn't load calendar</h3><p>${e.message}<br><br>Make sure your Work calendar is set to public in Google Calendar settings.</p></div>`;
+  } finally {
+    btn.classList.remove('syncing');
+  }
+}
+
+function setView(v){
+  view=v;
+  document.getElementById('btn-day').classList.toggle('active',v==='day');
+  document.getElementById('btn-week').classList.toggle('active',v==='week');
+  render();
+}
+function navBack(){
+  if(view==='day'){cursor.setDate(cursor.getDate()-1);selectedDate=new Date(cursor);}
+  else{cursor.setDate(cursor.getDate()-7);}
+  render();
+}
+function navFwd(){
+  if(view==='day'){cursor.setDate(cursor.getDate()+1);selectedDate=new Date(cursor);}
+  else{cursor.setDate(cursor.getDate()+7);}
+  render();
+}
+function selectDay(ts){ selectedDate=new Date(ts); render(); }
+
+function render(){
+  const lbl = document.getElementById('nav-label');
+  const wg = document.getElementById('week-grid');
+  const t = today();
+
+  if(view==='day'){
+    wg.style.display='none';
+    lbl.textContent=`${DAYS[cursor.getDay()]}, ${cursor.getDate()} ${MONTHS[cursor.getMonth()]}`;
+    const ds = fmtDate(cursor);
+    const dayJobs = allJobs.filter(j=>getJobDate(j)===ds).sort((a,b)=>(a.start.dateTime||'00:00').localeCompare(b.start.dateTime||'00:00'));
+    renderJobs(dayJobs);
+  } else {
+    wg.style.display='grid';
+    const mon = new Date(cursor);
+    const dow = mon.getDay();
+    mon.setDate(mon.getDate()-(dow===0?6:dow-1));
+    const sun = new Date(mon); sun.setDate(sun.getDate()+6);
+    lbl.textContent=`${mon.getDate()} ${MONTHS[mon.getMonth()].slice(0,3)} – ${sun.getDate()} ${MONTHS[sun.getMonth()].slice(0,3)}`;
+    wg.innerHTML='';
+    for(let i=0;i<7;i++){
+      const d=new Date(mon); d.setDate(mon.getDate()+i);
+      const ds=fmtDate(d);
+      const isT=ds===fmtDate(t);
+      const isSel=ds===fmtDate(selectedDate);
+      const dj=allJobs.filter(j=>getJobDate(j)===ds);
+      const col=document.createElement('div'); col.className='day-col';
+      const dots=dj.filter(j=>j.start.dateTime).map(()=>`<span class="dot"></span>`).join('')+dj.filter(j=>j.start.date).map(()=>`<span class="dot dot-allday"></span>`).join('');
+      col.innerHTML=`<span class="day-name">${DAYS[d.getDay()].slice(0,1)}</span><span class="day-num${isT?' today':isSel?' selected':''}" data-ts="${d.getTime()}">${d.getDate()}</span><div class="day-dots">${dots}</div>`;
+      col.querySelector('.day-num').addEventListener('click',function(){ selectDay(+this.dataset.ts); });
+      wg.appendChild(col);
+    }
+    const selJobs=allJobs.filter(j=>getJobDate(j)===fmtDate(selectedDate)).sort((a,b)=>(a.start.dateTime||'00:00').localeCompare(b.start.dateTime||'00:00'));
+    renderJobs(selJobs);
+  }
+}
+
+function renderJobs(list){
+  const c = document.getElementById('jobs-container');
+  if(!list.length){ c.innerHTML=`<div class="empty"><div class="empty-icon">📅</div><h3>Nothing on today</h3><p>No jobs scheduled. Enjoy the day off!</p></div>`; return; }
+  c.innerHTML='';
+  const timed=list.filter(j=>j.start.dateTime);
+  const allday=list.filter(j=>j.start.date);
+  if(timed.length){
+    if(allday.length){ const sl=document.createElement('div'); sl.className='section-label'; sl.textContent='Timed jobs'; c.appendChild(sl); }
+    timed.forEach(j=>c.appendChild(makeCard(j,false)));
+  }
+  if(allday.length){
+    if(timed.length){ const sl=document.createElement('div'); sl.className='section-label'; sl.textContent='Notes & reminders'; c.appendChild(sl); }
+    allday.forEach(j=>c.appendChild(makeCard(j,true)));
+  }
+}
+
+function makeCard(job, isAllDay){
+  const card=document.createElement('div');
+  card.className='job-card'+(isAllDay?' allday':'');
+  const name=job.summary||'(no title)';
+  const chip=isAllDay?`<span class="allday-chip">All day</span>`:`<span class="time-chip">${fmtTime(job.start.dateTime)}${job.end.dateTime?' · '+getDur(job.start.dateTime,job.end.dateTime):''}</span>`;
+  const loc=job.location||'';
+  const desc=job.description||'';
+  const wazeUrl=loc?`https://waze.com/ul?q=${encodeURIComponent(loc)}&navigate=yes`:'';
+  const calUrl=`https://calendar.google.com/calendar/r/eventedit/${job.id}`;
+
+  let detailHtml='';
+  if(loc) detailHtml+=`<div class="detail-item"><span class="detail-icon">📍</span><span class="detail-text">${loc}</span></div>`;
+  if(!isAllDay && job.start.dateTime) detailHtml+=`<div class="detail-item"><span class="detail-icon">🕐</span><span class="detail-text">${fmtTime(job.start.dateTime)}${job.end.dateTime?' – '+fmtTime(job.end.dateTime)+' ('+getDur(job.start.dateTime,job.end.dateTime)+')':''}</span></div>`;
+  if(desc) detailHtml+=`<div class="detail-item"><span class="detail-icon">📝</span><span class="detail-text">${desc}</span></div>`;
+
+  detailHtml+=`<div class="action-row">`;
+  if(wazeUrl) detailHtml+=`<a class="action-btn primary" href="${wazeUrl}" target="_blank">🧭 Open in Waze</a>`;
+  detailHtml+=`<a class="action-btn" href="https://calendar.google.com" target="_blank">📅 Edit in Calendar</a>`;
+  detailHtml+=`</div>`;
+
+  card.innerHTML=`
+    <div class="job-card-inner">
+      <div class="job-top"><span class="job-name">${name}</span>${chip}</div>
+      ${loc?`<div class="job-sub"><span>📍</span><span>${loc}</span></div>`:''}
+    </div>
+    <div class="job-detail" id="det-${job.id}">${detailHtml}</div>`;
+
+  card.querySelector('.job-card-inner').addEventListener('click',()=>{
+    document.getElementById(`det-${job.id}`).classList.toggle('open');
+  });
+  return card;
+}
+
+loadJobs();
+</script>
+</body>
+</html>
